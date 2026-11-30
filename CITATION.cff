@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using these metadata."
+type: software
+title: "protea-method"
+abstract: >-
+  The inference library of PROTEA (PROtein functional Embedding-based Annotation):
+  nearest-neighbour search, feature computation and reranker application, packaged
+  without the platform, and the command-line entry point of the container interface
+  used by LAFA, the Longitudinal Assessment of Function Annotation.
+authors:
+  - family-names: "Pérez Canales"
+    given-names: "Francisco Miguel"
+    orcid: "https://orcid.org/0009-0008-6422-2303"
+repository-code: "https://github.com/frapercan/protea-method"
+url: "https://protea-method.readthedocs.io"
+license: Unlicense
+keywords:
+  - "protein function prediction"
+  - "Gene Ontology"
+  - "nearest neighbours"
+  - "inference"
