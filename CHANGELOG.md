@@ -10,7 +10,30 @@ downstream LightGBM booster.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-05
+
+The API grows: `predict`'s steps after the retrieval and the fused exact search
+are public, so a caller whose neighbours come from another search no longer
+reaches into private names.
+
 ### Added
+- `pipeline.predict_from_neighbours`, also exported from the package root:
+  `predict`'s steps after the retrieval (the row context and the votes, the
+  boosters per aspect or single, the diagnostics) on neighbour lists found by
+  any search, in the shape the retrieval returns (`neighbors_by_aspect`,
+  `go_map_by_aspect`). It takes the configuration the neighbours were searched
+  with, without a default, and refuses `compute_v6_features=True` by name: the
+  v6 features read the query embeddings, which neighbours found elsewhere do
+  not carry. It also refuses lists whose aspect keys do not match
+  `aspect_separated`, maps keyed differently, and an aspect whose list count is
+  not the number of queries, since the lists are paired with the queries by
+  position. `NeighboursByAspect` and `GoMapByAspect` name the two shapes.
+- `fused_cosine.fused_unified_knn`: the fused exact search as a public
+  retrieval, with its contract documented; it is the neighbour step's, with
+  the configured self exclusion's margin before the search, its drop after it,
+  and the check that the lists match the query accessions.
+- `PAIR_FEATURE_KEYS` and `propagate_pair_features` in `pipeline.__all__`;
+  both were already public.
 - Exquisite Sphinx documentation: narrative guide pages (overview,
   quickstart, LAFA inference flow, own-reference temporal-cutoff design,
   container usage, contributing) alongside the full API autodoc reference.
@@ -54,6 +77,18 @@ downstream LightGBM booster.
   `lightgbm`.
 
 ### Changed
+- `predict` is the dense retrieval followed by the code
+  `predict_from_neighbours` runs, with the v6 features between the votes and
+  the boosters. Its rows and diagnostics are identical to the bit to those of
+  the previous develop head, 4d47a66e, on every configuration of the test
+  fixtures.
+- The row context, the votes and the row builder moved unchanged from
+  `pipeline.py` to the private `_neighbour_votes`, which keeps `pipeline.py`
+  within the smell budget's 800 lines. `pipeline` still exposes
+  `_build_row_context` and `_accumulate_votes`, which PROTEA's exact cosine
+  paths import until they move to `predict_from_neighbours`.
+- The package's `__version__` said 0.0.1; it now matches `pyproject.toml`
+  and the documentation's release, and a test keeps the three in sync.
 - Deduplicated the lambdarank sigmoid-calibration logic shared by
   `reranker.predict` and `reranker.apply_reranker` into a single
   `_calibrate_scores` helper.
@@ -101,7 +136,8 @@ downstream LightGBM booster.
 - Initial extraction of the pure inference modules from PROTEA core into
   a dependency-light package (no FastAPI, no SQLAlchemy, no protea-core).
 
-[Unreleased]: https://github.com/frapercan/protea-method/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/frapercan/protea-method/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/frapercan/protea-method/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/frapercan/protea-method/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/frapercan/protea-method/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/frapercan/protea-method/releases/tag/v0.2.0

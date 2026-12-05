@@ -34,7 +34,7 @@ sys.modules["protea_backends"] = _backends_stub
 project = "protea-method"
 copyright = "2025-2026, Francisco Miguel Perez Canales"
 author = "Francisco Miguel Perez Canales"
-release = "0.3.1"
+release = "0.4.0"
 
 extensions = [
     "sphinx.ext.autodoc",

@@ -89,7 +89,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from scipy import sparse
@@ -104,6 +104,9 @@ from protea_method._cosine_components import (
 )
 from protea_method.knn_search import _check_alignment
 
+if TYPE_CHECKING:
+    from protea_method.pipeline import PredictConfig
+
 __all__ = [
     "WEIGHT_TOLERANCE",
     "Blocking",
@@ -111,6 +114,7 @@ __all__ = [
     "DenseCosine",
     "SparseCosine",
     "StandardisedSparseCosine",
+    "fused_unified_knn",
     "search_fused_cosine",
     "search_sparse_cosine",
     "search_standardised_sparse_cosine",
@@ -269,6 +273,65 @@ def search_standardised_sparse_cosine(
         reference_accessions,
         k,
         distance_threshold=distance_threshold,
+        blocking=blocking,
+    )
+
+
+def fused_unified_knn(
+    *,
+    query_accessions: list[str],
+    components: Sequence[tuple[float, CosineComponent]],
+    reference_accessions: list[str],
+    annotations: dict[str, list[dict[str, Any]]],
+    cfg: PredictConfig,
+    blocking: Blocking | None = None,
+) -> tuple[
+    dict[str, list[list[tuple[str, float]]]],
+    dict[str, dict[str, list[dict[str, Any]]]],
+]:
+    """The fused exact search as a retrieval, its lists ready for ``predict_from_neighbours``.
+
+    One :func:`search_fused_cosine` over the whole bank, run as
+    :func:`~protea_method.pipeline.predict` runs its unified dense search and returned
+    in that search's shape, so the result goes to
+    :func:`~protea_method.pipeline.predict_from_neighbours` as it is. The contract:
+
+    - the components hold one query row per accession of ``query_accessions``, in its
+      order, and one reference row per accession of ``reference_accessions``; the
+      lists are paired with the queries by position, so a search that returns another
+      number of lists is refused;
+    - ``cfg.metric`` must be ``"cosine"``; ``cfg.backend`` and ``cfg.pre_normalized``
+      are not read, since the components say how each cosine is computed;
+    - the self exclusion is ``cfg``'s, as in the dense search: its margin, measured
+      from the references (and ``cfg.sequence_keys`` for the by-sequence rule), is
+      added to ``cfg.k`` before the search, and its drop cuts every list back to
+      ``cfg.k`` after it, so it costs no depth except under
+      ``"accession_after_retrieval"``, whose margin is zero by design. Under
+      ``"sequence"`` with ``cfg.sequence_keys`` None nothing is excluded: the margin
+      is 0 and the drop leaves the lists as they are;
+    - ``cfg.distance_threshold`` drops what lies above it after the nearest are chosen;
+    - the neighbours and distances are :func:`search_fused_cosine`'s: exact, and the
+      same for every ``blocking``.
+
+    Returns ``(neighbors_by_aspect, go_map_by_aspect)``, both keyed by the empty
+    aspect ``""``: one list of ``(reference accession, distance)`` per query, nearest
+    first, and the ``annotations`` of every neighbour seen.
+
+    Raises ``ValueError`` when ``cfg.metric`` is not ``"cosine"`` or for any input
+    :func:`search_fused_cosine` refuses (``TypeError`` for a component of another
+    kind or a sparse input that is not CSR), ``RuntimeError`` when the lists do not
+    match the query accessions, and ``SequenceIdentityMissingError`` (a
+    ``RuntimeError``) under ``"sequence"`` when ``cfg.sequence_keys`` lacks a query.
+    """
+    # Imported here: the neighbour step imports this module for its components.
+    from protea_method._knn_step import fused_unified_knn as neighbour_step
+
+    return neighbour_step(
+        query_accessions=query_accessions,
+        components=components,
+        reference_accessions=reference_accessions,
+        annotations=annotations,
+        cfg=cfg,
         blocking=blocking,
     )
 
