@@ -30,6 +30,11 @@ python = ">=3.12,<4.0"
 "protea-contracts" = { git = "https://github.com/frapercan/protea-contracts.git", rev = "90627e7813b2c6bbe328c64eda52933807e7c315" }
 numpy = ">=1.24"
 pandas = ">=2.0"
+# The exact sparse and fused cosine searches (protea_method.fused_cosine) take
+# scipy.sparse CSR rows. scipy already arrived through lightgbm; it is named
+# here because this package now uses it directly. 1.8 is where csr_array
+# appeared.
+scipy = ">=1.8"
 lightgbm = ">=4.0"
 faiss-cpu = ">=1.7"
 # Optional. Pulled in only with the `mil` extra (D15 distribution
@@ -97,6 +102,12 @@ disallow_any_generics = false
 
 [[tool.mypy.overrides]]
 module = ["lightgbm", "lightgbm.*", "faiss", "faiss.*"]
+ignore_missing_imports = true
+
+# scipy ships no py.typed marker, so strict mypy cannot analyse it. The CSR
+# inputs of protea_method.fused_cosine are typed Any and checked at run time.
+[[tool.mypy.overrides]]
+module = ["scipy", "scipy.*"]
 ignore_missing_imports = true
 
 # torch is an optional extra (see [tool.poetry.extras] mil). Strict

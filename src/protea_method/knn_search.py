@@ -37,6 +37,21 @@ sparse
     ``l2`` is rejected. Returns the identical ``(accession, distance)``
     contract as the dense backends with ``distance = 1 - cosine_similarity``.
 
+Exact sparse and fused cosine
+    Not a ``backend`` of ``search_knn``, whose inputs are one dense matrix
+    per side: :mod:`protea_method.fused_cosine` has its own entry points.
+    ``search_sparse_cosine`` ranks ``scipy.sparse`` CSR rows by their plain
+    cosine (the theme mass); ``search_standardised_sparse_cosine`` by the
+    cosine of ``(f - mean) / sd`` over every column, computed from sparse
+    products by an exact expansion (the five-residue words, 3,200,000
+    columns); ``search_fused_cosine`` by ``1 - sum_i w_i cosine_i`` over
+    dense, plain sparse and standardised sparse components of the same
+    proteins, summed before the k nearest are chosen. The same
+    ``(accession, distance)`` contract, by distance and then by reference
+    position, and the same answer for every block size and worker count.
+    The weights are used as given, so a fused distance can leave ``[0, 2]``
+    by about as much as their sum differs from 1, at most 1e-9.
+
 Metric convention
 -----------------
 All backends return **distances** (lower = more similar):

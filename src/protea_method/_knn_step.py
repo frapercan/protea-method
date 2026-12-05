@@ -1,26 +1,32 @@
-"""The two shapes the neighbour search takes, side by side.
+"""The shapes the neighbour search takes, side by side.
 
 One search over the whole bank, or three over aspect-filtered slices. They
 are the same step and the self exclusion has to happen in both, so they sit
 together: two functions that look alike are harder to change apart than one
 function and one block inlined into the orchestrator, which is what these
 were when the exclusion was added to only one of them.
+
+The fused exact cosine search (:mod:`protea_method.fused_cosine`) takes the
+unified shape too, with the same margin before the search and the same drop
+after it.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from protea_method._self_by_sequence import Queries, drop_self, self_exclusion_margin
 from protea_method.feature_enricher import ASPECT_CODES
-from protea_method.knn_search import search_knn
+from protea_method.fused_cosine import Blocking, CosineComponent, search_fused_cosine
+from protea_method.knn_search import _check_alignment, search_knn
 
 if TYPE_CHECKING:
     from protea_method.pipeline import PredictConfig
 
-__all__ = ("Queries", "aspect_separated_knn", "unified_knn")
+__all__ = ("Queries", "aspect_separated_knn", "fused_unified_knn", "unified_knn")
 
 
 def _build_go_map(
@@ -98,6 +104,46 @@ def unified_knn(
         metric=cfg.metric,
         pre_normalized=cfg.pre_normalized,
     )
+    hits = drop_self(cfg, hits, queries)
+    return {"": hits}, {"": _build_go_map(hits, annotations)}
+
+
+def fused_unified_knn(
+    *,
+    query_accessions: list[str],
+    components: Sequence[tuple[float, CosineComponent]],
+    reference_accessions: list[str],
+    annotations: dict[str, list[dict[str, Any]]],
+    cfg: PredictConfig,
+    blocking: Blocking | None = None,
+) -> tuple[
+    dict[str, list[list[tuple[str, float]]]],
+    dict[str, dict[str, list[dict[str, Any]]]],
+]:
+    """One fused exact cosine search over the whole bank, keyed under the empty aspect.
+
+    The flow of :func:`unified_knn`: the configured self exclusion's margin is
+    added to ``cfg.k`` before the search, and its drop cuts back to ``cfg.k``
+    after it. ``cfg.distance_threshold`` applies as there; ``cfg.backend`` and
+    ``cfg.pre_normalized`` are not read, since the components say how each
+    cosine is computed, and ``cfg.metric`` must be ``"cosine"``. The components
+    must hold one query row per accession in ``query_accessions``, in its order.
+    """
+    if cfg.metric != "cosine":
+        raise ValueError(f"the fused search ranks by cosine distance; cfg.metric is {cfg.metric!r}")
+    # The exclusion reads only the accessions; the fused queries have no single
+    # embedding matrix, so the field holds an empty one.
+    queries = Queries(list(query_accessions), np.empty((len(query_accessions), 0)))
+    hits = search_fused_cosine(
+        components,
+        reference_accessions,
+        cfg.k + self_exclusion_margin(cfg, queries, reference_accessions),
+        distance_threshold=cfg.distance_threshold,
+        blocking=blocking,
+    )
+    # The components' query rows, not the accessions, decide how many lists come
+    # back; paired by position, a different count would misalign every query.
+    _check_alignment(hits, len(queries.accessions), "fused cosine")
     hits = drop_self(cfg, hits, queries)
     return {"": hits}, {"": _build_go_map(hits, annotations)}
 

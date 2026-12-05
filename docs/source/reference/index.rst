@@ -15,6 +15,7 @@ Modules
    protea_method
    pipeline
    knn_search
+   fused_cosine
    feature_enricher
    reranker
    anc2vec
