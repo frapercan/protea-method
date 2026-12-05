@@ -306,7 +306,9 @@ def fused_unified_knn(
       from the references (and ``cfg.sequence_keys`` for the by-sequence rule), is
       added to ``cfg.k`` before the search, and its drop cuts every list back to
       ``cfg.k`` after it, so it costs no depth except under
-      ``"accession_after_retrieval"``, whose margin is zero by design;
+      ``"accession_after_retrieval"``, whose margin is zero by design. Under
+      ``"sequence"`` with ``cfg.sequence_keys`` None nothing is excluded: the margin
+      is 0 and the drop leaves the lists as they are;
     - ``cfg.distance_threshold`` drops what lies above it after the nearest are chosen;
     - the neighbours and distances are :func:`search_fused_cosine`'s: exact, and the
       same for every ``blocking``.
@@ -317,8 +319,9 @@ def fused_unified_knn(
 
     Raises ``ValueError`` when ``cfg.metric`` is not ``"cosine"`` or for any input
     :func:`search_fused_cosine` refuses (``TypeError`` for a component of another
-    kind or a sparse input that is not CSR), and ``RuntimeError`` when the lists do
-    not match the query accessions.
+    kind or a sparse input that is not CSR), ``RuntimeError`` when the lists do not
+    match the query accessions, and ``SequenceIdentityMissingError`` (a
+    ``RuntimeError``) under ``"sequence"`` when ``cfg.sequence_keys`` lacks a query.
     """
     # Imported here: the neighbour step imports this module for its components.
     from protea_method._knn_step import fused_unified_knn as neighbour_step

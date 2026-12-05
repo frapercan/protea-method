@@ -52,6 +52,15 @@
       "threshold": 60
     },
     {
+      "key": "method::src/protea_method/pipeline.py::predict_from_neighbours",
+      "kind": "method",
+      "path": "src/protea_method/pipeline.py",
+      "name": "predict_from_neighbours",
+      "line": 432,
+      "metric": 69,
+      "threshold": 60
+    },
+    {
       "key": "method::src/protea_method/pipeline.py::predict",
       "kind": "method",
       "path": "src/protea_method/pipeline.py",

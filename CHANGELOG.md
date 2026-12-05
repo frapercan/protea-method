@@ -79,14 +79,16 @@ reaches into private names.
 ### Changed
 - `predict` is the dense retrieval followed by the code
   `predict_from_neighbours` runs, with the v6 features between the votes and
-  the boosters. Its rows and diagnostics are identical to the bit to 0.3.1's
-  on every configuration of the test fixtures.
+  the boosters. Its rows and diagnostics are identical to the bit to those of
+  the previous develop head, 4d47a66e, on every configuration of the test
+  fixtures.
 - The row context, the votes and the row builder moved unchanged from
   `pipeline.py` to the private `_neighbour_votes`, which keeps `pipeline.py`
   within the smell budget's 800 lines. `pipeline` still exposes
   `_build_row_context` and `_accumulate_votes`, which PROTEA's exact cosine
   paths import until they move to `predict_from_neighbours`.
-- The package's `__version__` said 0.0.1; it now follows `pyproject.toml`.
+- The package's `__version__` said 0.0.1; it now matches `pyproject.toml`
+  and the documentation's release, and a test keeps the three in sync.
 - Deduplicated the lambdarank sigmoid-calibration logic shared by
   `reranker.predict` and `reranker.apply_reranker` into a single
   `_calibrate_scores` helper.

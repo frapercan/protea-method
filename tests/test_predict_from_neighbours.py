@@ -54,11 +54,12 @@ REPOSITORY = Path(__file__).resolve().parents[1]
 
 
 def _as_released(**kwargs: Any) -> tuple[list[dict[str, Any]], PredictDiagnostics]:
-    """``predict``'s body as protea-method 0.3.1 ran it (src/protea_method/pipeline.py at
-    4d47a66), kept verbatim apart from returning the diagnostics always.
+    """``predict``'s body as the previous develop head, 4d47a66e, ran it
+    (src/protea_method/pipeline.py), kept verbatim apart from returning the
+    diagnostics always.
 
     The reference the split is measured against: the same retrieval, row context,
-    votes, v6 features, boosters and diagnostics, in the order the release ran them.
+    votes, v6 features, boosters and diagnostics, in the order that head ran them.
     """
     query_accessions = kwargs["query_accessions"]
     query_embeddings = kwargs["query_embeddings"]
@@ -256,7 +257,7 @@ def _fresh(kwargs: dict[str, Any]) -> dict[str, Any]:
     return {k: v.copy() if isinstance(v, np.ndarray) else v for k, v in kwargs.items()}
 
 
-class TestPredictEmitsTheReleasedRows:
+class TestPredictEmitsThePreviousRows:
     @pytest.mark.parametrize("case", sorted(CASES))
     def test_rows_and_diagnostics_are_identical_to_the_bit(self, case: str, tmp_path: Path) -> None:
         kwargs = _call(case, tmp_path)

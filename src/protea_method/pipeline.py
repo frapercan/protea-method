@@ -457,16 +457,26 @@ def predict_from_neighbours(
     returns it: per aspect, one list of ``(reference accession, distance)`` pairs per
     query of ``query_accessions``, in its order, nearest first, and every neighbour's
     annotations. Both are keyed by ``""`` for one search over the whole bank, by
-    ``"F"`` / ``"P"`` / ``"C"`` for the aspect-separated one
-    (``config.aspect_separated``). The self exclusion is the retrieval's.
+    ``"F"`` / ``"P"`` / ``"C"`` for the aspect-separated one. The self exclusion is the
+    retrieval's. Here ``go_map_by_aspect`` only reaches the diagnostics (in
+    :func:`predict` the v6 features read it too); pass the map the search returned.
 
-    ``config`` is the configuration the neighbours were searched with. It has no
-    default, since :class:`PredictConfig`'s computes the v6 features, and here
-    ``compute_v6_features`` must be False: they read the query embeddings.
+    ``config`` is read for five fields, and only these: ``k``, the vote fraction's
+    denominator; ``prediction_set_id``, copied onto every row; ``sequence_keys``, the
+    sequence depth (``sequence_rank`` and ``donor_sequence_ranks``, empty on every
+    row when None); ``aspect_separated``, which the lists' keys must match; and
+    ``compute_v6_features``, which must be False, since the v6 features read the
+    query embeddings. So it need not be the search's configuration, and where the
+    two differ the rows follow this one: a search run without ``sequence_keys`` (any
+    rule but "sequence" leaves them unread) gives rows without a sequence depth
+    unless the identities are passed here. ``sequence_keys`` must then cover the
+    queries and the donors, even when the search did not need them. There is no
+    default, because :class:`PredictConfig`'s computes the v6 features.
 
     Raises ``ValueError`` for ``compute_v6_features``, a booster key other than ``F`` /
     ``P`` / ``C``, keys that do not match ``config.aspect_separated`` or differ between
-    the two maps, and an aspect whose list count is not the number of queries.
+    the two maps, and an aspect whose list count is not the number of queries;
+    ``SequenceIdentityMissingError`` for a donor that ``sequence_keys`` does not cover.
     """
     if config.compute_v6_features:
         raise ValueError(_V6_REFUSAL)
