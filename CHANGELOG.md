@@ -34,16 +34,20 @@ downstream LightGBM booster.
   statistics already carry their 1e-6 offset. `search_fused_cosine` ranks by
   `1 - sum_i w_i cosine_i` over dense, plain sparse and standardised sparse
   components, summed exactly before the k nearest are chosen; the weights must
-  be non-negative and sum to 1 within 1e-9, and are never rescaled. A row with
-  no stored value is a zero vector: its cosine with every row is 0 (alone, a
-  distance of exactly 1). Every sum that decides a neighbour runs in float64
-  in a fixed order, so the neighbours and their distances are identical for
-  every block size and worker count (`Blocking`); a dense component's BLAS
-  first pass is summed again in order for every pair its proven error margin
-  cannot rule out.
+  be non-negative and sum to 1 within 1e-9, and are never rescaled, so a fused
+  distance can leave `[0, 2]` by about as much as their sum differs from 1. A
+  row with no stored value is a zero vector: its cosine with every row is 0
+  (alone, a distance of exactly 1). Every sum that decides a neighbour runs in
+  float64 in a fixed order, so the neighbours and their distances are
+  identical for every block size and worker count (`Blocking`); a dense
+  component's BLAS first pass is summed again in order for every pair its
+  proven error margin cannot rule out. A sparse query block's postings grow
+  with the values it stores, not with the number of columns. With no query
+  row, every search returns an empty list, as `search_knn` does.
 - `fused_unified_knn` in `protea_method._knn_step`: the fused search in the
   unified neighbour step, the configured self exclusion's margin added before
-  the search and its drop applied after it.
+  the search and its drop applied after it; query accessions that do not
+  match the components' query rows are refused.
 - `scripts/benchmark_fused_cosine.py`: time and peak memory of the exact
   searches on synthetic rows at the five-residue words' sparsity.
 - `scipy` (>= 1.8) as an explicit dependency; it already came in through

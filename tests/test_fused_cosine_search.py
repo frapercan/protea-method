@@ -25,6 +25,7 @@ from exact_cosine_reference import (
 )
 from scipy.sparse import csc_array, csr_array
 
+from protea_method._blockwise_search import SearchPlan, _bounds, _shortlist
 from protea_method._cosine_components import DenseComponent, dense_side, gamma
 from protea_method._knn_step import fused_unified_knn
 from protea_method.fused_cosine import (
@@ -132,6 +133,63 @@ class TestTheFusedSimilarity:
                 assert got_distance == pytest.approx(numpy_distance, abs=1e-6)
 
 
+def _without_queries(component: CosineComponent) -> CosineComponent:
+    """The component with no query row left, its references and statistics as they were."""
+    if isinstance(component, DenseCosine):
+        return DenseCosine(component.queries[:0], component.references)
+    if isinstance(component, StandardisedSparseCosine):
+        return StandardisedSparseCosine(
+            component.queries[:0],
+            component.references,
+            component.mean,
+            component.standard_deviation,
+        )
+    return SparseCosine(component.queries[:0], component.references)
+
+
+class TestNoQueries:
+    """No query row is no list, as :func:`search_knn` answers, for every entry point."""
+
+    @pytest.mark.parametrize("workers", [1, 2])
+    @pytest.mark.parametrize("which", [0, 1, 2], ids=["dense", "standardised", "plain"])
+    def test_each_component_alone(self, fused: tuple, which: int, workers: int) -> None:
+        components, accessions, _ = fused
+        alone = [(1.0, _without_queries(components[which][1]))]
+        assert search_fused_cosine(alone, accessions, 5, blocking=Blocking(workers=workers)) == []
+
+    @pytest.mark.parametrize("workers", [1, 2])
+    def test_fused(self, fused: tuple, workers: int) -> None:
+        components, accessions, _ = fused
+        none = [(w, _without_queries(c)) for w, c in components]
+        assert search_fused_cosine(none, accessions, 5, blocking=Blocking(workers=workers)) == []
+
+    def test_the_sparse_searches(self, fused: tuple) -> None:
+        components, accessions, _ = fused
+        words, themes = (_without_queries(c) for _, c in components[1:])
+        assert isinstance(words, StandardisedSparseCosine)
+        assert isinstance(themes, SparseCosine)
+        assert search_standardised_sparse_cosine(words, accessions, 5) == []
+        assert search_sparse_cosine(themes, accessions, 5) == []
+
+    def test_as_the_numpy_backend(self, fused: tuple) -> None:
+        components, accessions, _ = fused
+        dense = components[0][1]
+        assert isinstance(dense, DenseCosine)
+        assert search_knn(dense.queries[:0], dense.references, accessions, 5) == []
+
+    def test_the_knn_step(self, fused: tuple) -> None:
+        components, accessions, _ = fused
+        neighbours, go_maps = fused_unified_knn(
+            query_accessions=[],
+            components=[(w, _without_queries(c)) for w, c in components],
+            reference_accessions=accessions,
+            annotations={a: [{"go_term_id": i}] for i, a in enumerate(accessions)},
+            cfg=PredictConfig(k=3, self_exclusion="accession"),
+        )
+        assert neighbours == {"": []}
+        assert go_maps == {"": {}}
+
+
 BLOCKINGS = [
     Blocking(reference_rows=1, query_rows=64),
     Blocking(reference_rows=7, query_rows=1),
@@ -232,6 +290,64 @@ class TestTheFirstPassMargin:
         assert component.margin < 1e-12
 
 
+def _plan(k: int, margin: float, distance_threshold: float | None = None) -> SearchPlan:
+    """A plan for one query and the shortlist alone: no component is read."""
+    return SearchPlan(
+        components=[],
+        n_references=8,
+        k=k,
+        distance_threshold=distance_threshold,
+        query_blocks=[(0, 1)],
+        reference_rows=8,
+        workers=1,
+        margin=margin,
+    )
+
+
+def _shortlisted(plan: SearchPlan, limit: float, first_pass: list[float]) -> list[int]:
+    """The references one query keeps, given its running limit and first-pass distances."""
+    bound = _bounds(plan, np.array([limit]))
+    ref_rows, query_rows = _shortlist(np.array(first_pass)[:, None], bound, plan)
+    assert np.all(query_rows == 0)
+    return [int(row) for row in ref_rows]
+
+
+class TestTheShortlistWidening:
+    """A first-pass distance lies within ``margin`` of the exact one, so the shortlist widens.
+
+    Against the running limit by one margin: a pair whose exact distance is at the
+    limit can read up to ``limit + margin`` in the first pass. Against a crowded
+    block's own k-th first-pass distance by two: the exact k-th distance can lie one
+    margin above it, and a pair at that exact distance can read one more margin above.
+    """
+
+    MARGIN = 1e-10
+
+    def test_one_margin_past_the_running_limit(self) -> None:
+        m = self.MARGIN
+        plan = _plan(k=3, margin=m)
+        kept = _shortlisted(plan, 0.5, [0.5 + 0.9 * m, 0.5 + 1.1 * m, 0.7, 0.5])
+        assert kept == [0, 3]
+
+    def test_one_margin_past_the_threshold(self) -> None:
+        m = self.MARGIN
+        plan = _plan(k=3, margin=m, distance_threshold=0.4)
+        kept = _shortlisted(plan, 0.5, [0.4 + 0.9 * m, 0.4 + 1.1 * m, 0.45])
+        assert kept == [0]
+
+    def test_two_margins_past_a_crowded_blocks_kth_distance(self) -> None:
+        m = self.MARGIN
+        plan = _plan(k=2, margin=m)
+        first_pass = [0.1, 0.2, 0.2 + 1.9 * m, 0.2 + 2.1 * m, 0.3, 0.9]
+        assert _shortlisted(plan, np.inf, first_pass) == [0, 1, 2]
+
+    def test_without_a_margin_the_limits_are_exact(self) -> None:
+        plan = _plan(k=2, margin=0.0)
+        assert _shortlisted(plan, 0.5, [0.5, np.nextafter(0.5, 1.0), 0.1]) == [0, 2]
+        crowded = [0.1, 0.2, np.nextafter(0.2, 1.0), 0.2, 0.9]
+        assert _shortlisted(plan, np.inf, crowded) == [0, 1, 3]
+
+
 class TestRefusals:
     @pytest.mark.parametrize(
         ("weights", "message"),
@@ -251,9 +367,15 @@ class TestRefusals:
 
     def test_weights_within_the_tolerance_are_used_as_given(self, fused: tuple) -> None:
         components, accessions, _ = fused
-        nudged = [(w + 3e-10 if i == 0 else w, c) for i, (w, c) in enumerate(components)]
-        hits = search_fused_cosine(nudged, accessions, 5)
-        assert len(hits) == 14
+        weights = (0.5 + 3e-10, 0.3, 0.2)
+        nudged = [(w, c) for w, (_, c) in zip(weights, components, strict=True)]
+        hits = search_fused_cosine(nudged, accessions, 4)
+        # Each cosine of the twins is exactly 1, summed with the weights in their
+        # order. The weights sum to 1 + 3e-10 and are not rescaled, so the twins lie
+        # about 3e-10 below zero; rescaled weights would put them at 0.
+        twins = 1.0 - ((weights[0] * 1.0 + weights[1] * 1.0) + weights[2] * 1.0)
+        assert twins == pytest.approx(-3e-10, rel=1e-6)
+        assert hits[2][:3] == [("R0007", twins), ("R0020", twins), ("R0031", twins)]
 
     def test_no_component(self) -> None:
         with pytest.raises(ValueError, match="at least one"):
@@ -482,6 +604,26 @@ class TestTheKnnStep:
             cfg=PredictConfig(k=4),
         )
         assert neighbours[""] == search_fused_cosine(components, accessions, 4)
+
+    @pytest.mark.parametrize("change", [-1, 1], ids=["one fewer", "one more"])
+    @pytest.mark.parametrize(
+        "cfg",
+        [PredictConfig(k=4), PredictConfig(k=4, self_exclusion="accession")],
+        ids=["no exclusion", "by accession"],
+    )
+    def test_accessions_that_do_not_match_the_query_rows_are_refused(
+        self, step: tuple, change: int, cfg: PredictConfig
+    ) -> None:
+        components, accessions, query_accessions, annotations = step
+        moved = query_accessions[:change] if change < 0 else [*query_accessions, "Q14"]
+        with pytest.raises(RuntimeError, match=f"14 result rows for {14 + change} queries"):
+            fused_unified_knn(
+                query_accessions=moved,
+                components=components,
+                reference_accessions=accessions,
+                annotations=annotations,
+                cfg=cfg,
+            )
 
     def test_another_metric_is_refused(self, step: tuple) -> None:
         components, accessions, query_accessions, annotations = step

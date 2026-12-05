@@ -19,7 +19,10 @@ The fused similarity of a (query, reference) pair is ``sum_i w_i * cosine_i``, t
 components summed in the order given, and the distance is ``1 - fused similarity``.
 The weights must be non-negative and sum to 1 within 1e-9; they are used as given,
 never rescaled. A component with weight 0 is checked and then skipped: it would add
-an exact zero.
+an exact zero. Because the weights are not rescaled, a fused distance can fall
+outside ``[0, 2]`` by about as much as their sum deviates from 1, which the
+tolerance keeps within 1e-9: rows identical in every component lie at
+``1 - sum_i w_i``, below zero when the weights sum to slightly more than 1.
 
 THE STANDARDISED COSINE, EXACTLY. ``z`` is dense even when ``f`` is sparse, so its
 cosine is expanded into sparse products and two numbers per row (the laboratory's
@@ -71,10 +74,14 @@ about ``1e-9 / norm``.
 BLOCKS AND MEMORY. References are read ``Blocking.reference_rows`` at a time, queries
 ``Blocking.query_rows`` at a time, and ``Blocking.workers`` reference blocks run at
 once in threads. Each worker holds a few float64 matrices of ``reference_rows x
-query_rows`` (about ``(number of components + 4) * 8`` bytes per pair) and up to
-:data:`protea_method._sparse_rows.PAIR_BUDGET` gathered pairs. The references are
-read in place, a block at a time, and never copied whole; the queries are prepared
-once per query block (in float64, and as postings for the sparse components).
+query_rows`` (about ``(number of components + 4) * 8`` bytes per pair), up to
+:data:`protea_method._sparse_rows.PAIR_BUDGET` gathered pairs and, per sparse
+component, a map of 4 bytes per column (12.8 MB over the 3,200,000 five-residue
+words). The references are read in place, a block at a time, and never copied whole.
+The queries are prepared once per query block: in float64 for the dense components,
+and for the sparse ones as postings over the columns the block holds, which grow
+with the values it stores and not with the number of columns. Smaller query blocks
+therefore shrink the workers' matrices and leave the prepared queries' size as it is.
 """
 
 from __future__ import annotations
@@ -213,7 +220,7 @@ def search_fused_cosine(
     k_nearest = _checked_k(k, n_references)
     if distance_threshold is not None and math.isnan(distance_threshold):
         raise ValueError("distance_threshold is not a number")
-    if k_nearest == 0:
+    if k_nearest == 0 or n_queries == 0:
         return [[] for _ in range(n_queries)]
     weighted = [
         (weight, component) for weight, (_, component) in zip(weights, components, strict=True)

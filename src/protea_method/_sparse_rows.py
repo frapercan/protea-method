@@ -28,6 +28,7 @@ from protea_method.knn_search import _concat_ranges
 __all__ = [
     "PAIR_BUDGET",
     "CanonicalRows",
+    "ColumnPlaces",
     "Postings",
     "canonical_rows",
     "postings",
@@ -120,12 +121,18 @@ def _canonicalised(rows: CanonicalRows) -> CanonicalRows:
 
 @dataclass(frozen=True)
 class Postings:
-    """Query rows transposed: per column, the queries holding it (ascending) and their values.
+    """Some query rows transposed, over the columns they hold and no other.
 
-    ``counts`` is each column's number of postings, ``np.diff(indptr)``.
+    ``columns`` are the distinct columns the rows hold, ascending. The postings of
+    ``columns[j]`` are the ``counts[j]`` entries of ``rows`` and ``values`` from
+    ``starts[j]`` on: the queries holding it, in ascending order, and their values.
+    ``counts`` ends with a 0, which a column the rows do not hold (place -1) reads.
+    Every array grows with the values the rows store, not with ``n_columns``.
     """
 
-    indptr: np.ndarray
+    n_columns: int
+    columns: np.ndarray
+    starts: np.ndarray
     counts: np.ndarray
     rows: np.ndarray
     values: np.ndarray
@@ -143,24 +150,53 @@ def postings(rows: CanonicalRows, n_columns: int, column_scale: np.ndarray | Non
     values = rows.data[order]
     if column_scale is not None:
         values = values * column_scale[columns]
-    counts = np.bincount(columns, minlength=n_columns)
-    indptr = np.zeros(n_columns + 1, dtype=np.int64)
-    np.cumsum(counts, out=indptr[1:])
-    return Postings(indptr, counts, rows.row_of_entry()[order], values)
+    new_column = np.ones(columns.size, dtype=bool)
+    new_column[1:] = columns[1:] != columns[:-1]
+    starts = np.flatnonzero(new_column)
+    counts = np.append(np.diff(starts, append=columns.size), 0).astype(np.int32)
+    return Postings(n_columns, columns[starts], starts, counts, rows.row_of_entry()[order], values)
 
 
-def products(refs: CanonicalRows, queries: Postings, n_queries: int) -> np.ndarray:
+class ColumnPlaces:
+    """Every column's place among one query block's columns, or -1 where the block holds none.
+
+    4 bytes per column. Each thread that searches a sparse component holds one, so a
+    search holds one per worker and sparse component, whatever the number of query
+    blocks. The query blocks are encoded in it in turn, each by clearing the previous
+    block's columns and setting its own, so that work follows the values the blocks
+    store, not the number of columns; a block encoded last is not encoded again.
+    """
+
+    def __init__(self, n_columns: int) -> None:
+        self.places = np.full(n_columns, -1, dtype=np.int32 if n_columns < 2**31 else np.int64)
+        self.encoded: Postings | None = None
+
+    def of(self, queries: Postings) -> np.ndarray:
+        """The map, encoding ``queries``' columns."""
+        if self.encoded is not queries:
+            if self.encoded is not None:
+                self.places[self.encoded.columns] = -1
+            self.places[queries.columns] = np.arange(queries.columns.size, dtype=self.places.dtype)
+            self.encoded = queries
+        return self.places
+
+
+def products(
+    refs: CanonicalRows, queries: Postings, n_queries: int, places: ColumnPlaces
+) -> np.ndarray:
     """Every (reference, query) product over shared columns: ``(refs.n_rows, n_queries)``, float64.
 
     A pair's product is the sum, over the columns both hold in ascending order, of
     the reference value times the query's posting value; a pair sharing no column is
     zero. The rows are taken in groups of whole rows of at most :data:`PAIR_BUDGET`
-    pairs, each written to its own slice of the output.
+    pairs, each written to its own slice of the output. ``places`` is the calling
+    thread's own map (:class:`ColumnPlaces`), which this call may encode ``queries`` in.
     """
     out = np.zeros((refs.n_rows, n_queries), dtype=np.float64)
-    if refs.data.size == 0 or n_queries == 0:
+    if refs.data.size == 0 or queries.columns.size == 0:
         return out
-    held = queries.counts[refs.indices]
+    place = places.of(queries)[refs.indices]
+    held = queries.counts[place]
     pairs_before = np.zeros(refs.data.size + 1, dtype=np.int64)
     np.cumsum(held, out=pairs_before[1:])
     flat = out.reshape(-1)
@@ -171,7 +207,7 @@ def products(refs: CanonicalRows, queries: Postings, n_queries: int) -> np.ndarr
         if entries.size == 0:
             continue
         counts = held[entries]
-        starts = queries.indptr[refs.indices[entries]]
+        starts = queries.starts[place[entries]]
         seg = _concat_ranges(starts, starts + counts, int(counts.sum()))
         target = (np.repeat(row_of_entry[entries], counts) - first) * n_queries + queries.rows[seg]
         terms = np.repeat(refs.data[entries], counts) * queries.values[seg]

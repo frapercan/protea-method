@@ -6,9 +6,13 @@ cosine of the rows as they are. Both are checked against the dense vectors built
 outright, neighbour for neighbour, every distance within 1e-12, and against the
 contract every search here keeps: a row storing nothing is a zero vector, equal
 distances go by position, the threshold applies after the k nearest are chosen.
+A query block's postings hold its own columns alone, so that small blocks over
+3,200,000 columns stay small.
 """
 
 from __future__ import annotations
+
+import tracemalloc
 
 import numpy as np
 import pytest
@@ -22,6 +26,7 @@ from exact_cosine_reference import (
 )
 from scipy.sparse import csr_array, csr_matrix
 
+from protea_method._sparse_rows import ColumnPlaces, canonical_rows, postings
 from protea_method.fused_cosine import (
     Blocking,
     SparseCosine,
@@ -231,3 +236,55 @@ class TestTheInputForm:
         assert search_standardised_sparse_cosine(single, ACCESSIONS, 8, blocking=blocking) == (
             search_standardised_sparse_cosine(widened, ACCESSIONS, 8, blocking=blocking)
         )
+
+
+#: The five-residue words: 20 ** 5 columns.
+WORDS = 3_200_000
+
+
+def _rows_over_the_words(n_rows: int, words: int, seed: int) -> csr_array:
+    """``n_rows`` rows of ``words`` distinct words each, out of all :data:`WORDS`."""
+    rng = np.random.default_rng(seed)
+    columns = np.concatenate(
+        [np.sort(rng.choice(WORDS, words, replace=False)) for _ in range(n_rows)]
+    )
+    values = rng.uniform(0.5, 4.0, n_rows * words)
+    return csr_array(
+        (values, columns, np.arange(0, n_rows * words + 1, words)), shape=(n_rows, WORDS)
+    )
+
+
+class TestTheQueryBlocksMemory:
+    def test_a_blocks_postings_hold_its_own_columns_alone(self) -> None:
+        queries = _rows_over_the_words(2, 3, seed=0)
+        held = postings(canonical_rows(queries, 0, 2), WORDS, None)
+        assert held.columns.tolist() == sorted(set(queries.indices.tolist()))
+        arrays = (held.columns, held.starts, held.counts, held.rows, held.values)
+        # Six values: a few bytes each. An array per column would be 12.8 MB or more.
+        assert sum(array.nbytes for array in arrays) < 1024
+
+    def test_one_row_query_blocks_do_not_each_hold_every_column(self) -> None:
+        queries, references = _rows_over_the_words(12, 400, 1), _rows_over_the_words(50, 400, 2)
+        component = SparseCosine(queries, references)
+        accessions = [f"R{i}" for i in range(50)]
+        expected = search_sparse_cosine(component, accessions, 5)
+        tracemalloc.start()
+        try:
+            hits = search_sparse_cosine(component, accessions, 5, blocking=Blocking(query_rows=1))
+            _, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+        assert hits == expected
+        # The reference block's column map, 4 bytes per column (12.8 MB), and little
+        # else; 16 bytes per column for each of the twelve blocks would be 614 MB.
+        assert peak < 32 * 2**20
+
+    def test_the_column_map_holds_the_block_it_was_given_last(self) -> None:
+        rows = csr_array((np.ones(4), np.array([2, 9, 9, 30]), np.array([0, 2, 4])), shape=(2, 40))
+        first = postings(canonical_rows(rows, 0, 1), 40, None)
+        second = postings(canonical_rows(rows, 1, 2), 40, None)
+        places = ColumnPlaces(40)
+        assert places.of(first)[[2, 9, 30]].tolist() == [0, 1, -1]
+        assert places.of(second)[[2, 9, 30]].tolist() == [-1, 0, 1]
+        assert places.of(first)[[2, 9, 30]].tolist() == [0, 1, -1]
+        assert np.count_nonzero(places.of(first) >= 0) == 2

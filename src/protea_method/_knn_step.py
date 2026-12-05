@@ -21,7 +21,7 @@ import numpy as np
 from protea_method._self_by_sequence import Queries, drop_self, self_exclusion_margin
 from protea_method.feature_enricher import ASPECT_CODES
 from protea_method.fused_cosine import Blocking, CosineComponent, search_fused_cosine
-from protea_method.knn_search import search_knn
+from protea_method.knn_search import _check_alignment, search_knn
 
 if TYPE_CHECKING:
     from protea_method.pipeline import PredictConfig
@@ -126,7 +126,8 @@ def fused_unified_knn(
     added to ``cfg.k`` before the search, and its drop cuts back to ``cfg.k``
     after it. ``cfg.distance_threshold`` applies as there; ``cfg.backend`` and
     ``cfg.pre_normalized`` are not read, since the components say how each
-    cosine is computed, and ``cfg.metric`` must be ``"cosine"``.
+    cosine is computed, and ``cfg.metric`` must be ``"cosine"``. The components
+    must hold one query row per accession in ``query_accessions``, in its order.
     """
     if cfg.metric != "cosine":
         raise ValueError(f"the fused search ranks by cosine distance; cfg.metric is {cfg.metric!r}")
@@ -140,6 +141,9 @@ def fused_unified_knn(
         distance_threshold=cfg.distance_threshold,
         blocking=blocking,
     )
+    # The components' query rows, not the accessions, decide how many lists come
+    # back; paired by position, a different count would misalign every query.
+    _check_alignment(hits, len(queries.accessions), "fused cosine")
     hits = drop_self(cfg, hits, queries)
     return {"": hits}, {"": _build_go_map(hits, annotations)}
 

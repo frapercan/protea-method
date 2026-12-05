@@ -49,6 +49,8 @@ Exact sparse and fused cosine
     proteins, summed before the k nearest are chosen. The same
     ``(accession, distance)`` contract, by distance and then by reference
     position, and the same answer for every block size and worker count.
+    The weights are used as given, so a fused distance can leave ``[0, 2]``
+    by about as much as their sum differs from 1, at most 1e-9.
 
 Metric convention
 -----------------

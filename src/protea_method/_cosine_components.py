@@ -27,12 +27,20 @@ squared norm of at least ``2**-500`` is far inside the margin's slack.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import threading
+from dataclasses import dataclass, field
 from typing import Any, NamedTuple
 
 import numpy as np
 
-from protea_method._sparse_rows import CanonicalRows, Postings, canonical_rows, postings, products
+from protea_method._sparse_rows import (
+    CanonicalRows,
+    ColumnPlaces,
+    Postings,
+    canonical_rows,
+    postings,
+    products,
+)
 
 __all__ = [
     "LARGEST_SQUARED_NORM",
@@ -223,14 +231,29 @@ def sparse_side(rows: CanonicalRows, standardisation: Standardisation | None) ->
     return SparseSide(rows, _norms(norm, rows.empty()), mean_terms)
 
 
+class SparseBlock(NamedTuple):
+    """A block of reference rows, and the searching thread's column map."""
+
+    side: SparseSide
+    places: ColumnPlaces
+
+
 @dataclass
 class SparseComponent:
-    """A plain or standardised sparse cosine, prepared for the blocks of a search."""
+    """A plain or standardised sparse cosine, prepared for the blocks of a search.
+
+    Each thread that searches it makes its own :class:`ColumnPlaces` the first time
+    and keeps it for every reference block it searches after. A map lasts no longer
+    than its thread and the component, so no longer than the search.
+    """
 
     weight: float
     references: Any
     standardisation: Standardisation | None
     queries: list[tuple[SparseSide, Postings]]
+    _threads: threading.local = field(
+        default_factory=threading.local, init=False, repr=False, compare=False
+    )
 
     margin = 0.0
 
@@ -252,19 +275,29 @@ class SparseComponent:
             )
         return cls(weight, references, standardisation, sides)
 
-    def reference_block(self, start: int, stop: int) -> SparseSide:
-        return sparse_side(canonical_rows(self.references, start, stop), self.standardisation)
+    def reference_block(self, start: int, stop: int) -> SparseBlock:
+        rows = canonical_rows(self.references, start, stop)
+        return SparseBlock(sparse_side(rows, self.standardisation), self._column_places())
 
-    def cosines(self, block: SparseSide, query_block: int) -> np.ndarray:
+    def _column_places(self) -> ColumnPlaces:
+        """The calling thread's column map, made the first time the thread asks."""
+        places: ColumnPlaces | None = getattr(self._threads, "places", None)
+        if places is None:
+            places = ColumnPlaces(int(self.references.shape[1]))
+            self._threads.places = places
+        return places
+
+    def cosines(self, block: SparseBlock, query_block: int) -> np.ndarray:
         """Exact cosines of the block against one query block."""
         side, query_postings = self.queries[query_block]
-        dots = products(block.rows, query_postings, side.rows.n_rows)
+        reference = block.side
+        dots = products(reference.rows, query_postings, side.rows.n_rows, block.places)
         if (
             self.standardisation is not None
-            and block.mean_terms is not None
+            and reference.mean_terms is not None
             and side.mean_terms is not None
         ):
-            dots -= block.mean_terms[:, None]
+            dots -= reference.mean_terms[:, None]
             dots -= side.mean_terms[None, :]
             dots += self.standardisation.constant
-        return cosines_from_products(dots, block.norms, side.norms)
+        return cosines_from_products(dots, reference.norms, side.norms)
