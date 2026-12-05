@@ -56,8 +56,8 @@
       "kind": "method",
       "path": "src/protea_method/pipeline.py",
       "name": "predict",
-      "line": 539,
-      "metric": 122,
+      "line": 535,
+      "metric": 94,
       "threshold": 60
     },
     {
@@ -115,11 +115,47 @@
       "threshold": 6
     },
     {
+      "key": "params::src/protea_method/pipeline.py::_from_neighbours",
+      "kind": "params",
+      "path": "src/protea_method/pipeline.py",
+      "name": "_from_neighbours",
+      "line": 295,
+      "metric": 12,
+      "threshold": 6
+    },
+    {
+      "key": "params::src/protea_method/pipeline.py::predict_from_neighbours",
+      "kind": "params",
+      "path": "src/protea_method/pipeline.py",
+      "name": "predict_from_neighbours",
+      "line": 397,
+      "metric": 12,
+      "threshold": 6
+    },
+    {
+      "key": "params::src/protea_method/pipeline.py::predict_from_neighbours",
+      "kind": "params",
+      "path": "src/protea_method/pipeline.py",
+      "name": "predict_from_neighbours",
+      "line": 415,
+      "metric": 12,
+      "threshold": 6
+    },
+    {
+      "key": "params::src/protea_method/pipeline.py::predict_from_neighbours",
+      "kind": "params",
+      "path": "src/protea_method/pipeline.py",
+      "name": "predict_from_neighbours",
+      "line": 432,
+      "metric": 12,
+      "threshold": 6
+    },
+    {
       "key": "params::src/protea_method/pipeline.py::predict",
       "kind": "params",
       "path": "src/protea_method/pipeline.py",
       "name": "predict",
-      "line": 498,
+      "line": 494,
       "metric": 15,
       "threshold": 6
     },
@@ -128,7 +164,7 @@
       "kind": "params",
       "path": "src/protea_method/pipeline.py",
       "name": "predict",
-      "line": 519,
+      "line": 515,
       "metric": 15,
       "threshold": 6
     },
@@ -137,7 +173,7 @@
       "kind": "params",
       "path": "src/protea_method/pipeline.py",
       "name": "predict",
-      "line": 539,
+      "line": 535,
       "metric": 15,
       "threshold": 6
     }

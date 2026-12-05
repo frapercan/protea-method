@@ -14,6 +14,7 @@ from protea_method.pipeline import (
     PredictDiagnostics,
     load_boosters_by_aspect,
     predict,
+    predict_from_neighbours,
 )
 from protea_method.reranker import (
     ALL_FEATURES,
@@ -29,7 +30,7 @@ from protea_method.reranker import (
     prepare_dataset,
 )
 
-__version__ = "0.0.1"
+__version__ = "0.4.0"
 
 # Note: ``predict`` exported from the package root is the high-level
 # pipeline orchestrator. The lower-level booster-scoring helper with
@@ -58,6 +59,7 @@ __all__ = [
     "load_or_fit_pca_state",
     "model_from_string",
     "predict",
+    "predict_from_neighbours",
     "prepare_dataset",
     "search_knn",
 ]
