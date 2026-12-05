@@ -153,6 +153,7 @@ predictions = predict(
 |--------|----------------|
 | `pipeline.py` | `predict` orchestrator: wires KNN, feature enricher, reranker |
 | `knn_search.py` | FAISS IVFFlat / numpy chunked KNN search (hard constraint: no pgvector) |
+| `fused_cosine.py` | Exact cosine search over sparse CSR rows (plain, or standardised per column), alone or fused by weight with dense vectors |
 | `feature_enricher.py` | Adds alignment, taxonomy, Anc2Vec, and lineage features to KNN candidates |
 | `reranker.py` | LightGBM booster load, dataset preparation, apply + score |
 | `anc2vec.py` | Ancestor-embedding index for GO DAG proximity features |

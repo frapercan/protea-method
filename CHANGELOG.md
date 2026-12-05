@@ -23,6 +23,31 @@ downstream LightGBM booster.
   neighbours and any other keeps k, at the positions the `"accession"` rule
   gives them. It needs `exclude_self_neighbour=True`, as the contract's
   payloads require.
+- `protea_method.fused_cosine`: exact cosine searches over `scipy.sparse` CSR
+  rows, alone or fused with other representations of the same proteins.
+  `search_sparse_cosine` ranks by the plain cosine (the theme mass: 32,768
+  themes, one to about ten per row). `search_standardised_sparse_cosine` ranks
+  by the cosine of `z = (f - mean) / sd` over every column (the five-residue
+  words: 3,200,000 columns), computed from sparse products by the exact
+  expansion `z_q . z_r = F_q diag(w) F_r' - A_q - A_r + C` with
+  `w = 1 / sd^2`; the standard deviation is used as given, and PROTEA's word
+  statistics already carry their 1e-6 offset. `search_fused_cosine` ranks by
+  `1 - sum_i w_i cosine_i` over dense, plain sparse and standardised sparse
+  components, summed exactly before the k nearest are chosen; the weights must
+  be non-negative and sum to 1 within 1e-9, and are never rescaled. A row with
+  no stored value is a zero vector: its cosine with every row is 0 (alone, a
+  distance of exactly 1). Every sum that decides a neighbour runs in float64
+  in a fixed order, so the neighbours and their distances are identical for
+  every block size and worker count (`Blocking`); a dense component's BLAS
+  first pass is summed again in order for every pair its proven error margin
+  cannot rule out.
+- `fused_unified_knn` in `protea_method._knn_step`: the fused search in the
+  unified neighbour step, the configured self exclusion's margin added before
+  the search and its drop applied after it.
+- `scripts/benchmark_fused_cosine.py`: time and peak memory of the exact
+  searches on synthetic rows at the five-residue words' sparsity.
+- `scipy` (>= 1.8) as an explicit dependency; it already came in through
+  `lightgbm`.
 
 ### Changed
 - Deduplicated the lambdarank sigmoid-calibration logic shared by
