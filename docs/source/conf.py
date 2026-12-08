@@ -3,6 +3,7 @@
 import os
 import sys
 import types
+from importlib.metadata import version as _pkg_version
 
 # Make the package importable from the source tree.
 sys.path.insert(0, os.path.abspath("../../src"))
@@ -34,7 +35,12 @@ sys.modules["protea_backends"] = _backends_stub
 project = "protea-method"
 copyright = "2025-2026, Francisco Miguel Perez Canales"
 author = "Francisco Miguel Perez Canales"
-release = "0.4.0"
+# pyproject.toml holds the one version string; a tree built without installing
+# the package has no version to show.
+try:
+    release = _pkg_version("protea-method")
+except Exception:
+    release = "0+unknown"
 
 extensions = [
     "sphinx.ext.autodoc",

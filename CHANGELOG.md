@@ -10,6 +10,24 @@ downstream LightGBM booster.
 
 ## [Unreleased]
 
+### Changed
+
+- The `protea-contracts` pin moves to release 2.0.0 (protea-contracts #58), and the
+  optional `protea-backends` pin to the backends commit that pins it (protea-backends
+  #55). The contract's feature schema gains the source families of the trees over the
+  sources, and its search space `whiten_above_storage_noise`. `ALL_FEATURES`, which
+  `prepare_dataset` selects from a training frame, grows from 78 to 135 columns;
+  `predict` on a frame without a label aligns to the booster's own features, so a
+  booster trained before scores as it did.
+- One version string: `pyproject.toml` holds it, `__version__` and the
+  documentation read it from the installed distribution, and a test checks the
+  changelog's newest release entry against it.
+
+### Added
+
+- The package metadata names its homepage, repository, documentation, changelog
+  and issue tracker.
+
 ## [0.4.0] - 2026-12-05
 
 The API grows: `predict`'s steps after the retrieval and the fused exact search
