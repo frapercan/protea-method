@@ -19,6 +19,7 @@ them. Four things are pinned here:
 
 from __future__ import annotations
 
+import importlib.metadata
 import math
 import re
 import struct
@@ -627,9 +628,13 @@ class TestThePublicNames:
         assert pipeline.PAIR_FEATURE_KEYS is _neighbour_votes.PAIR_FEATURE_KEYS
 
     def test_one_version_everywhere(self) -> None:
-        """The API grew, so the minor version moved; every place that declares it agrees."""
+        """pyproject.toml holds the one version; the package, the docs and the changelog follow it."""
         declared = tomllib.loads((REPOSITORY / "pyproject.toml").read_text())["tool"]["poetry"]["version"]
-        docs = re.search(r'^release = "([^"]+)"$', (REPOSITORY / "docs/source/conf.py").read_text(), re.M)
-        assert docs is not None
-        assert declared == protea_method.__version__ == docs.group(1) == "0.4.0"
+        changelog = re.search(r"^## \[(\d+\.\d+\.\d+)\]", (REPOSITORY / "CHANGELOG.md").read_text(), re.M)
+        assert changelog is not None
+        assert changelog.group(1) == declared
+        assert protea_method.__version__ == importlib.metadata.version("protea-method") == declared
+        for path in ("src/protea_method/__init__.py", "docs/source/conf.py"):
+            text = (REPOSITORY / path).read_text()
+            assert not re.search(r"""(__version__|release) = ["']\d+\.\d+""", text), path
 

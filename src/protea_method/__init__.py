@@ -1,5 +1,8 @@
 """Pure inference path of PROTEA: KNN, feature compute, apply reranker."""
 
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as _distribution_version
+
 from protea_method.anc2vec import Anc2VecIndex, get_index
 from protea_method.feature_enricher import (
     ASPECT_CODES,
@@ -30,7 +33,12 @@ from protea_method.reranker import (
     prepare_dataset,
 )
 
-__version__ = "0.4.0"
+#: The installed distribution's version: pyproject.toml holds the one version
+#: string, and a source tree read without installing it reports "0+unknown".
+try:
+    __version__ = _distribution_version("protea-method")
+except PackageNotFoundError:
+    __version__ = "0+unknown"
 
 # Note: ``predict`` exported from the package root is the high-level
 # pipeline orchestrator. The lower-level booster-scoring helper with
