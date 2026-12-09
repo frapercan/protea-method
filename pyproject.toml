@@ -34,7 +34,7 @@ Issues = "https://github.com/frapercan/protea-method/issues"
 python = ">=3.12,<4.0"
 # Hard rule: no FastAPI, no SQLAlchemy, no protea-core.
 # This is the slim shipping path for the inference method.
-"protea-contracts" = { git = "https://github.com/frapercan/protea-contracts.git", rev = "1c9461474aebf6d065628b4ebe867e0b911b0d8b" }
+"protea-contracts" = { git = "https://github.com/frapercan/protea-contracts.git", rev = "9cd4acbd3f9a6106c002a904dfa1466b1d278380" }
 numpy = ">=1.24"
 pandas = ">=2.0"
 # The exact sparse and fused cosine searches (protea_method.fused_cosine) take
@@ -56,7 +56,7 @@ torch = { version = ">=2.0,<3.0", optional = true }
 # the corresponding installs of this package.
 transformers = { version = ">=4.40", optional = true }
 sentencepiece = { version = ">=0.2", optional = true }
-protea-backends = { git = "https://github.com/frapercan/protea-backends.git", rev = "f52931268eec2ef188271213accba6a2407cfdff", optional = true }
+protea-backends = { git = "https://github.com/frapercan/protea-backends.git", rev = "5fed2e7594eaa4f56b06ed96062e241100525789", optional = true }
 
 [tool.poetry.extras]
 # `pip install protea-method[mil]` enables the MIL head. CPU users
