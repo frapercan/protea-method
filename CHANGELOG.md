@@ -10,6 +10,13 @@ downstream LightGBM booster.
 
 ## [Unreleased]
 
+### Documentation
+
+- The README and the docs install the package from the repository, pinned to a
+  commit, instead of `pip install protea-method`: the package is not on PyPI
+  yet, so the bare name would install whatever someone registers under it.
+  The PyPI badge is removed until the first release is published.
+
 ### Changed
 
 - The `protea-contracts` pin moves to release 2.0.0 (protea-contracts #58), and the

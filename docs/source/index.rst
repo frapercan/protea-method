@@ -22,8 +22,8 @@ on the inference path (KNN retrieval, feature computation, and reranker
 application) wired together behind a single
 :func:`~protea_method.pipeline.predict` entry point, and it carries a
 hard rule against any runtime dependency on ``fastapi``, ``sqlalchemy``,
-or ``protea-core``. The default ``pip install protea-method`` is
-torch-free. The result is a reproducible artefact: the same code path
+or ``protea-core``. The default installation, without
+extras, is torch-free. The result is a reproducible artefact: the same code path
 that the platform runs in production also ships, unchanged, as the LAFA
 submission container.
 

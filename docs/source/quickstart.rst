@@ -8,17 +8,24 @@ The default install is torch-free. KNN search, feature enrichment,
 Anc2Vec, lineage, and the LightGBM re-ranker run on numpy, faiss-cpu, and
 lightgbm only.
 
+``protea-method`` is not on PyPI yet. Install it from this repository, pinned to a
+commit, so the command can only ever fetch this code: a bare
+``pip install protea-method`` would resolve to whatever package someone
+registers under that name. The lines below pin version 0.4.0 (commit
+``1620b13``); its dependency protea-contracts is pinned the same way by this
+package's own metadata. Pin another commit to install another version.
+
 .. code-block:: bash
 
-   pip install protea-method
+   pip install "protea-method @ git+https://github.com/frapercan/protea-method@1620b130fc2aee69dd684f043518ecfd9801099a"
 
 Optional extras pull in heavier runtimes only when you need them:
 
 .. code-block:: bash
 
-   pip install "protea-method[mil]"   # gated-attention MIL head (torch)
-   pip install "protea-method[esm]"   # in-container ESM-2 embedder
-   pip install "protea-method[t5]"    # in-container ProstT5 embedder
+   pip install "protea-method[mil] @ git+https://github.com/frapercan/protea-method@1620b130fc2aee69dd684f043518ecfd9801099a"   # gated-attention MIL head (torch)
+   pip install "protea-method[esm] @ git+https://github.com/frapercan/protea-method@1620b130fc2aee69dd684f043518ecfd9801099a"   # in-container ESM-2 embedder
+   pip install "protea-method[t5] @ git+https://github.com/frapercan/protea-method@1620b130fc2aee69dd684f043518ecfd9801099a"    # in-container ProstT5 embedder
 
 Score a batch
 -------------
