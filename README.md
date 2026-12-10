@@ -6,7 +6,6 @@
 [![Documentation](https://img.shields.io/readthedocs/protea-method.svg)](https://protea-method.readthedocs.io)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/)
 [![License: Unlicense](https://img.shields.io/badge/license-Unlicense-blue.svg)](https://unlicense.org/)
-[![PyPI](https://img.shields.io/pypi/v/protea-method.svg)](https://pypi.org/project/protea-method/)
 
 `protea-method` is the pure inference path of the PROTEA protein-annotation
 stack, packaged as a slim standalone library. It implements the standard LAFA
@@ -51,8 +50,15 @@ Single source of truth: [`docs/source/_data/stack.yaml`](https://github.com/frap
 
 ## Install
 
+protea-method is not on PyPI yet. Install it from this repository, pinned to a
+commit, so the command can only ever fetch this code: a bare
+`pip install protea-method` would resolve to whatever package someone
+registers under that name. The lines below pin version 0.4.0 (commit
+1620b13); its dependency protea-contracts is pinned the same way by this
+package's own metadata. Pin another commit to install another version.
+
 ```bash
-pip install protea-method
+pip install "protea-method @ git+https://github.com/frapercan/protea-method@1620b130fc2aee69dd684f043518ecfd9801099a"
 ```
 
 The default install is torch-free. KNN search, feature enrichment, Anc2Vec,
@@ -62,22 +68,22 @@ The optional gated-attention MIL head (`protea_method.mil`) requires torch and
 is opt-in via the `mil` extra:
 
 ```bash
-pip install "protea-method[mil]"
+pip install "protea-method[mil] @ git+https://github.com/frapercan/protea-method@1620b130fc2aee69dd684f043518ecfd9801099a"
 ```
 
 For in-container PLM embedding (self-contained LAFA mode), install the matching
 backend extras:
 
 ```bash
-pip install "protea-method[esm]"   # esm2_t36_3B + esm2_t33_650M
-pip install "protea-method[t5]"    # prost_t5_xl_uniref50
+pip install "protea-method[esm] @ git+https://github.com/frapercan/protea-method@1620b130fc2aee69dd684f043518ecfd9801099a"   # esm2_t36_3B + esm2_t33_650M
+pip install "protea-method[t5] @ git+https://github.com/frapercan/protea-method@1620b130fc2aee69dd684f043518ecfd9801099a"    # prost_t5_xl_uniref50
 ```
 
 For GPU inference, install the extras first (they bring in the CPU torch wheel)
 and then swap in the CUDA wheel:
 
 ```bash
-pip install "protea-method[esm]"
+pip install "protea-method[esm] @ git+https://github.com/frapercan/protea-method@1620b130fc2aee69dd684f043518ecfd9801099a"
 pip install torch --index-url https://download.pytorch.org/whl/cu121
 ```
 

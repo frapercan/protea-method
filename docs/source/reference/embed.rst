@@ -10,16 +10,15 @@ embeddings for every sequence in the FASTA, and caches the result to
 disk keyed by ``(backend_id, fasta_sha256)``.
 
 Heavy ML dependencies (``torch``, ``transformers``, ``protea-backends``)
-are imported lazily. The default ``pip install protea-method`` stays
-slim; users opt in with ``pip install "protea-method[esm]"`` to bring
-in the ESM-2 runtime.
+are imported lazily. The default installation stays slim; users opt in with the ``esm``
+extra to bring in the ESM-2 runtime.
 
 Install the matching extras group for real PLMs:
 
 .. code-block:: bash
 
-   pip install "protea-method[esm]"   # esm2_t36_3B + esm2_t33_650M
-   pip install "protea-method[t5]"    # prost_t5_xl_uniref50
+   pip install "protea-method[esm] @ git+https://github.com/frapercan/protea-method@1620b130fc2aee69dd684f043518ecfd9801099a"   # esm2_t36_3B + esm2_t33_650M
+   pip install "protea-method[t5] @ git+https://github.com/frapercan/protea-method@1620b130fc2aee69dd684f043518ecfd9801099a"    # prost_t5_xl_uniref50
 
 protea_method.embed
 -------------------
